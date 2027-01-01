@@ -12,6 +12,31 @@ import { useApp } from '../context/AppContext';
 import { formatDateTime } from '../utils/formatters';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 
+const BROWSER_BACKUPS_KEY = 'ehbs_browser_auto_backups';
+
+function getBrowserBackups() {
+  try {
+    return JSON.parse(localStorage.getItem(BROWSER_BACKUPS_KEY) || '[]');
+  } catch {
+    return [];
+  }
+}
+
+function saveBrowserBackup(payload, label) {
+  const list = getBrowserBackups();
+  const stamp = new Date().toISOString().replace(/[:.]/g, '-');
+  const fileName = `backup-${label}-${stamp}.json`;
+  const entry = {
+    fileName,
+    createdAt: new Date().toISOString(),
+    sizeBytes: JSON.stringify(payload).length,
+    backup: payload,
+  };
+  const next = [entry, ...list].slice(0, 10);
+  localStorage.setItem(BROWSER_BACKUPS_KEY, JSON.stringify(next));
+  return entry;
+}
+
 export function BackupPage() {
   const { addToast, refreshSettings, refreshLicense } = useApp();
   const [autoBackups, setAutoBackups] = useState([]);
@@ -19,7 +44,10 @@ export function BackupPage() {
   const [pendingRestore, setPendingRestore] = useState(null);
 
   const loadAutoBackups = useCallback(async () => {
-    if (!window.electronAPI?.backup?.listAuto) return;
+    if (!window.electronAPI?.backup?.listAuto) {
+      setAutoBackups(getBrowserBackups());
+      return;
+    }
     try {
       const list = await window.electronAPI.backup.listAuto();
       setAutoBackups(list);
@@ -36,9 +64,22 @@ export function BackupPage() {
     setBusy(true);
     try {
       const payload = await backupRepository.exportDatabasePayload();
-      const res = await window.electronAPI.backup.saveManual(payload);
-      if (!res.canceled) {
-        addToast(`Backup saved to ${res.filePath}`, 'success');
+      if (window.electronAPI?.backup?.saveManual) {
+        const res = await window.electronAPI.backup.saveManual(payload);
+        if (!res.canceled) {
+          addToast(`Backup saved to ${res.filePath}`, 'success');
+        }
+      } else {
+        const blob = new Blob([JSON.stringify(payload, null, 2)], {
+          type: 'application/json',
+        });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `event-hall-backup-${new Date().toISOString().slice(0, 10)}.json`;
+        a.click();
+        URL.revokeObjectURL(url);
+        addToast('Backup JSON downloaded.', 'success');
       }
     } catch (err) {
       addToast(err.message || 'Backup failed.', 'error');
@@ -51,8 +92,13 @@ export function BackupPage() {
     setBusy(true);
     try {
       const payload = await backupRepository.exportDatabasePayload();
-      const res = await window.electronAPI.backup.saveAuto(payload, 'manual-snapshot');
-      addToast(`Local snapshot saved: ${res.fileName}`, 'success');
+      if (window.electronAPI?.backup?.saveAuto) {
+        const res = await window.electronAPI.backup.saveAuto(payload, 'manual-snapshot');
+        addToast(`Local snapshot saved: ${res.fileName}`, 'success');
+      } else {
+        const entry = saveBrowserBackup(payload, 'manual-snapshot');
+        addToast(`Browser snapshot saved: ${entry.fileName}`, 'success');
+      }
       loadAutoBackups();
     } catch (err) {
       addToast(err.message || 'Snapshot failed.', 'error');
@@ -62,24 +108,49 @@ export function BackupPage() {
   };
 
   const handleSelectRestoreFile = async () => {
-    setBusy(true);
-    try {
-      const res = await window.electronAPI.backup.selectAndRead();
-      if (!res.canceled) {
-        setPendingRestore(res);
+    if (window.electronAPI?.backup?.selectAndRead) {
+      setBusy(true);
+      try {
+        const res = await window.electronAPI.backup.selectAndRead();
+        if (!res.canceled) {
+          setPendingRestore(res);
+        }
+      } catch (err) {
+        addToast(err.message || 'Invalid backup file.', 'error');
+      } finally {
+        setBusy(false);
       }
-    } catch (err) {
-      addToast(err.message || 'Invalid backup file.', 'error');
-    } finally {
-      setBusy(false);
+      return;
     }
+
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.accept = '.json,application/json';
+    input.onchange = async (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      try {
+        const text = await file.text();
+        const parsed = JSON.parse(text);
+        setPendingRestore({ filePath: file.name, backup: parsed });
+      } catch {
+        addToast('Invalid JSON backup file.', 'error');
+      }
+    };
+    input.click();
   };
 
   const handleSelectAutoRestore = async (fileName) => {
     setBusy(true);
     try {
-      const res = await window.electronAPI.backup.readAuto(fileName);
-      setPendingRestore({ filePath: fileName, ...res });
+      if (window.electronAPI?.backup?.readAuto) {
+        const res = await window.electronAPI.backup.readAuto(fileName);
+        setPendingRestore({ filePath: fileName, ...res });
+      } else {
+        const found = getBrowserBackups().find((b) => b.fileName === fileName);
+        if (!found) throw new Error('Snapshot not found.');
+        setPendingRestore({ filePath: fileName, backup: found.backup });
+      }
     } catch (err) {
       addToast(err.message || 'Could not read auto-backup.', 'error');
     } finally {
@@ -93,7 +164,11 @@ export function BackupPage() {
     try {
       // Safety snapshot of current state before overwriting
       const currentPayload = await backupRepository.exportDatabasePayload();
-      await window.electronAPI.backup.saveAuto(currentPayload, 'pre-restore');
+      if (window.electronAPI?.backup?.saveAuto) {
+        await window.electronAPI.backup.saveAuto(currentPayload, 'pre-restore');
+      } else {
+        saveBrowserBackup(currentPayload, 'pre-restore');
+      }
 
       await backupRepository.restoreDatabasePayload(pendingRestore.backup);
       await Promise.all([refreshSettings(), refreshLicense()]);

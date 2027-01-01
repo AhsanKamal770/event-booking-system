@@ -81,13 +81,17 @@ export function LicensePage() {
           <div className="bg-slate-50 p-3.5 rounded-lg border border-slate-100">
             <p className="text-xs text-slate-500">Expires On</p>
             <p className="text-sm font-semibold text-slate-900 mt-0.5">
-              {formatDateTime(license.expiresAt)}
+              {license.expiresAt === null
+                ? 'Never (Lifetime)'
+                : formatDateTime(license.expiresAt)}
             </p>
           </div>
           <div className="bg-slate-50 p-3.5 rounded-lg border border-slate-100">
             <p className="text-xs text-slate-500">Days Remaining</p>
             <p className="text-sm font-semibold text-slate-900 mt-0.5">
-              {license.daysRemaining ?? 0} day(s)
+              {license.expiresAt === null
+                ? 'Unlimited'
+                : `${license.daysRemaining ?? 0} day(s)`}
             </p>
           </div>
           <div className="bg-slate-50 p-3.5 rounded-lg border border-slate-100">

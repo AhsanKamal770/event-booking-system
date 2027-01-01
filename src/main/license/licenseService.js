@@ -34,11 +34,31 @@ function verifySignedLicense(licenseKey, nowDate = new Date()) {
     }
 
     const payload = JSON.parse(Buffer.from(payloadB64, 'base64url').toString('utf8'));
-    if (!payload.licenseId || !payload.expiresAt || !payload.licensee) {
+    if (!payload.licenseId || !payload.licensee) {
       return {
         valid: false,
         status: LICENSE_STATUS.INVALID,
         error: 'License payload is missing required fields.',
+      };
+    }
+
+    // Lifetime license: expiresAt === null never expires or enters restricted mode
+    if (payload.expiresAt === null) {
+      return {
+        valid: true,
+        status: LICENSE_STATUS.ACTIVE,
+        restrictedMode: false,
+        isLifetime: true,
+        daysRemaining: null,
+        payload,
+      };
+    }
+
+    if (!payload.expiresAt) {
+      return {
+        valid: false,
+        status: LICENSE_STATUS.INVALID,
+        error: 'License payload is missing expiration date.',
       };
     }
 

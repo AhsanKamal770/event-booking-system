@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { AlertTriangle, X } from 'lucide-react';
 
 export function ConfirmDialog({
@@ -12,6 +12,15 @@ export function ConfirmDialog({
   onCancel,
   children,
 }) {
+  useEffect(() => {
+    if (!open) return;
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape') onCancel?.();
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [open, onCancel]);
+
   if (!open) return null;
 
   const btnStyle =
@@ -20,7 +29,12 @@ export function ConfirmDialog({
       : 'bg-brand-600 hover:bg-brand-700 text-white';
 
   return (
-    <div className="no-print fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="confirm-dialog-title"
+      className="no-print fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4"
+    >
       <div className="bg-white rounded-xl shadow-xl border border-slate-200 max-w-md w-full overflow-hidden">
         <div className="flex items-center justify-between px-5 py-4 border-b border-slate-100">
           <div className="flex items-center gap-2.5">
@@ -33,11 +47,13 @@ export function ConfirmDialog({
             >
               <AlertTriangle className="w-5 h-5" />
             </div>
-            <h3 className="text-base font-semibold text-slate-900">{title}</h3>
+            <h3 id="confirm-dialog-title" className="text-base font-semibold text-slate-900">{title}</h3>
           </div>
           <button
+            type="button"
+            aria-label="Close dialog"
             onClick={onCancel}
-            className="text-slate-400 hover:text-slate-600 p-1 rounded"
+            className="text-slate-500 hover:text-slate-700 p-1 rounded"
           >
             <X className="w-4 h-4" />
           </button>

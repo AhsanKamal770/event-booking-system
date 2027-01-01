@@ -17,6 +17,12 @@ import { SettingsPage } from './pages/SettingsPage';
 function AppShell() {
   const { loading, session } = useApp();
   const [activePage, setActivePage] = useState('dashboard');
+  const [pendingAction, setPendingAction] = useState(null);
+
+  const handleNavigate = (page, action = null) => {
+    setActivePage(page);
+    setPendingAction(action);
+  };
 
   if (loading) {
     return (
@@ -34,9 +40,14 @@ function AppShell() {
   const renderPage = () => {
     switch (activePage) {
       case 'dashboard':
-        return <DashboardPage onNavigate={setActivePage} />;
+        return <DashboardPage onNavigate={handleNavigate} />;
       case 'bookings':
-        return <BookingsPage />;
+        return (
+          <BookingsPage
+            autoOpenNew={pendingAction === 'new-booking'}
+            onClearAutoOpen={() => setPendingAction(null)}
+          />
+        );
       case 'halls':
         return <HallsPage />;
       case 'customers':
@@ -54,12 +65,12 @@ function AppShell() {
       case 'settings':
         return <SettingsPage />;
       default:
-        return <DashboardPage onNavigate={setActivePage} />;
+        return <DashboardPage onNavigate={handleNavigate} />;
     }
   };
 
   return (
-    <SidebarLayout activePage={activePage} onNavigate={setActivePage}>
+    <SidebarLayout activePage={activePage} onNavigate={handleNavigate}>
       {renderPage()}
     </SidebarLayout>
   );

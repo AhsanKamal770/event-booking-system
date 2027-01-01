@@ -46,18 +46,27 @@ function issueLicense(args) {
     process.exit(1);
   }
   const privateKeyPem = fs.readFileSync(privKeyPath, 'utf8');
+  const isLifetime = args.lifetime === 'true' || args.lifetime === true;
   const licensee = args.to || 'Event Hall Owner';
-  const plan = args.plan || 'Pro';
-  const days = Number(args.days || 365);
+  const plan = isLifetime ? 'Lifetime' : (args.plan || 'Pro');
   const now = new Date();
-  const expires = new Date(now.getTime() + days * 24 * 60 * 60 * 1000);
+
+  let expiresAt = null;
+  if (!isLifetime) {
+    const days = Number(args.days || 365);
+    if (!Number.isFinite(days) || days <= 0) {
+      console.error('Invalid --days value. Must be a positive number.');
+      process.exit(1);
+    }
+    expiresAt = new Date(now.getTime() + days * 24 * 60 * 60 * 1000).toISOString();
+  }
 
   const payload = {
     licenseId: `LIC-${crypto.randomBytes(4).toString('hex').toUpperCase()}`,
     licensee,
     plan,
     issuedAt: now.toISOString(),
-    expiresAt: expires.toISOString(),
+    expiresAt,
     maxHalls: Number(args.maxHalls || 10),
   };
 

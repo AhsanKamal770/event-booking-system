@@ -399,5 +399,32 @@ describe('Event Hall Booking Management System - Full Integration Suite', () => 
     expect(expiredLic.status).toBe(LICENSE_STATUS.EXPIRED);
     expect(expiredLic.restrictedMode).toBe(true);
     expect((await hallRepository.getAllHalls()).length).toBe(2);
+
+    // Lifetime license (expiresAt: null, plan: "Lifetime") never expires or enters restricted mode
+    const lifetimeKey = signPayload({
+      licenseId: 'LIC-LIFE01',
+      licensee: 'Royal Event Halls',
+      plan: 'Lifetime',
+      issuedAt: new Date().toISOString(),
+      expiresAt: null,
+      maxHalls: 10,
+    });
+    const farFutureVerification = verifySignedLicense(
+      lifetimeKey,
+      new Date('2099-01-01T00:00:00Z')
+    );
+    expect(farFutureVerification.valid).toBe(true);
+    expect(farFutureVerification.status).toBe(LICENSE_STATUS.ACTIVE);
+    expect(farFutureVerification.restrictedMode).toBe(false);
+    expect(farFutureVerification.isLifetime).toBe(true);
+
+    const activatedLifetime = await licenseRepository.activateLicense(
+      lifetimeKey,
+      testLicenseBridge
+    );
+    expect(activatedLifetime.status).toBe(LICENSE_STATUS.ACTIVE);
+    expect(activatedLifetime.restrictedMode).toBe(false);
+    expect(activatedLifetime.plan).toBe('Lifetime');
+    expect(activatedLifetime.expiresAt).toBeNull();
   });
 });

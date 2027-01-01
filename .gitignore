@@ -5,3 +5,4 @@ scripts/.dev-private-key.pem
 *.log
 .DS_Store
 Thumbs.db
+temp/

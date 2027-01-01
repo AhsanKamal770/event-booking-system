@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Lock, UserPlus, LogIn, Building2 } from 'lucide-react';
+import { Lock, UserPlus, LogIn, Building2, Eye, EyeOff } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 
 export function LoginPage() {
@@ -8,6 +8,7 @@ export function LoginPage() {
   const [fullName, setFullName] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [rememberMe, setRememberMe] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
@@ -100,15 +101,25 @@ export function LoginPage() {
             <label className="block text-sm font-medium text-slate-700 mb-1">
               Password
             </label>
-            <input
-              type="password"
-              required
-              minLength={6}
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              placeholder="Minimum 6 characters"
-              className="w-full px-3.5 py-2 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-brand-500 focus:border-brand-500 outline-none"
-            />
+            <div className="relative">
+              <input
+                type={showPassword ? 'text' : 'password'}
+                required
+                minLength={6}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="Minimum 6 characters"
+                className="w-full px-3.5 py-2 pr-10 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-brand-500 focus:border-brand-500 outline-none"
+              />
+              <button
+                type="button"
+                aria-label={showPassword ? 'Hide password' : 'Show password'}
+                onClick={() => setShowPassword((prev) => !prev)}
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-700 p-1"
+              >
+                {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+              </button>
+            </div>
           </div>
 
           {!hasOwner && (
@@ -153,7 +164,7 @@ export function LoginPage() {
               : 'Create Owner Account'}
           </button>
 
-          <div className="flex items-center justify-center gap-1.5 text-xs text-slate-400 pt-2">
+          <div className="flex items-center justify-center gap-1.5 text-xs text-slate-500 pt-2">
             <Lock className="w-3.5 h-3.5" />
             <span>Protected with scrypt password hashing</span>
           </div>

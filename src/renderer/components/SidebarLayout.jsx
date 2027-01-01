@@ -121,9 +121,25 @@ export function SidebarLayout({ activePage, onNavigate, children }) {
       <div className="flex-1 flex flex-col min-w-0">
         {/* Top Header */}
         <header className="no-print h-14 bg-white border-b border-slate-200 px-6 flex items-center justify-between shrink-0">
-          <div className="text-sm font-semibold text-slate-700 capitalize">
-            {NAV_ITEMS.find((n) => n.id === activePage)?.label || 'Dashboard'}
-          </div>
+          <nav aria-label="Breadcrumb" className="flex items-center gap-2 text-sm">
+            {activePage !== 'dashboard' ? (
+              <>
+                <button
+                  type="button"
+                  onClick={() => onNavigate('dashboard')}
+                  className="text-slate-500 hover:text-brand-600 font-medium transition-colors"
+                >
+                  Dashboard
+                </button>
+                <span className="text-slate-400" aria-hidden="true">/</span>
+                <span className="font-semibold text-slate-800">
+                  {NAV_ITEMS.find((n) => n.id === activePage)?.label || 'Dashboard'}
+                </span>
+              </>
+            ) : (
+              <span className="font-semibold text-slate-800">Dashboard</span>
+            )}
+          </nav>
           <div className="flex items-center gap-3">
             <button
               onClick={() => onNavigate('license')}
@@ -131,7 +147,7 @@ export function SidebarLayout({ activePage, onNavigate, children }) {
             >
               {badge.text}
             </button>
-            <span className="text-xs text-slate-500 hidden sm:inline">
+            <span className="text-xs text-slate-600 hidden sm:inline">
               Offline Local DB
             </span>
           </div>

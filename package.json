@@ -1,6 +1,6 @@
 {
   "name": "event-hall-booking-system",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Production-ready offline-first Event Hall Booking Management System desktop application",
   "main": "src/main/main.js",
   "author": "Event Hall Management",
@@ -79,7 +79,7 @@
     "publish": [
       {
         "provider": "github",
-        "owner": "your-github-username",
+        "owner": "AhsanKamal770",
         "repo": "event-booking-system"
       }
     ]

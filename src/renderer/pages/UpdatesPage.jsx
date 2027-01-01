@@ -7,7 +7,13 @@ export function UpdatesPage() {
   const { appInfo, updateStatus, addToast } = useApp();
   const [busy, setBusy] = useState(false);
 
+  const isDesktopEnv = Boolean(window.electronAPI?.updates);
+
   const handleCheck = async () => {
+    if (!isDesktopEnv) {
+      addToast('Auto-updates are available in the packaged Electron desktop app.', 'info');
+      return;
+    }
     setBusy(true);
     try {
       await window.electronAPI.updates.check();
@@ -19,6 +25,10 @@ export function UpdatesPage() {
   };
 
   const handleDownload = async () => {
+    if (!isDesktopEnv) {
+      addToast('Auto-updates are available in the packaged Electron desktop app.', 'info');
+      return;
+    }
     setBusy(true);
     try {
       await window.electronAPI.updates.download();
@@ -30,11 +40,17 @@ export function UpdatesPage() {
   };
 
   const handleInstall = async () => {
+    if (!isDesktopEnv) {
+      addToast('Auto-updates are available in the packaged Electron desktop app.', 'info');
+      return;
+    }
     setBusy(true);
     try {
       // Mandatory automatic backup before installing update
       const payload = await backupRepository.exportDatabasePayload();
-      await window.electronAPI.backup.saveAuto(payload, 'pre-update');
+      if (window.electronAPI?.backup?.saveAuto) {
+        await window.electronAPI.backup.saveAuto(payload, 'pre-update');
+      }
       addToast('Pre-update database backup created. Restarting to install...', 'success');
       await window.electronAPI.updates.install();
     } catch (err) {
@@ -132,7 +148,7 @@ export function UpdatesPage() {
           )}
         </div>
 
-        <p className="text-xs text-slate-400">
+        <p className="text-xs text-slate-500">
           Updates are strictly manual and optional. If internet or GitHub is
           unavailable, all offline booking and accounting operations continue normally.
         </p>

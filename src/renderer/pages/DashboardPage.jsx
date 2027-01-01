@@ -32,26 +32,44 @@ export function DashboardPage({ onNavigate }) {
   const { settings } = useApp();
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+
+  const loadDashboard = async () => {
+    setLoading(true);
+    setError('');
+    try {
+      const res = await dashboardRepository.getDashboardData();
+      setData(res);
+    } catch (err) {
+      setError(err.message || 'Failed to load dashboard data.');
+    } finally {
+      setLoading(false);
+    }
+  };
 
   useEffect(() => {
-    let mounted = true;
-    (async () => {
-      try {
-        const res = await dashboardRepository.getDashboardData();
-        if (mounted) setData(res);
-      } finally {
-        if (mounted) setLoading(false);
-      }
-    })();
-    return () => {
-      mounted = false;
-    };
+    loadDashboard();
   }, []);
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center h-64 text-slate-500 text-sm">
+      <div className="flex items-center justify-center h-64 text-slate-600 text-sm">
         Loading dashboard analytics...
+      </div>
+    );
+  }
+
+  if (error) {
+    return (
+      <div className="bg-red-50 border border-red-200 rounded-xl p-6 text-center space-y-3">
+        <p className="text-sm font-medium text-red-800">{error}</p>
+        <button
+          type="button"
+          onClick={loadDashboard}
+          className="px-4 py-2 bg-red-600 hover:bg-red-700 text-white text-sm font-medium rounded-lg"
+        >
+          Retry
+        </button>
       </div>
     );
   }
@@ -115,7 +133,7 @@ export function DashboardPage({ onNavigate }) {
           </p>
         </div>
         <button
-          onClick={() => onNavigate('bookings')}
+          onClick={() => onNavigate('bookings', 'new-booking')}
           className="px-4 py-2 bg-brand-600 hover:bg-brand-700 text-white text-sm font-medium rounded-lg shadow-sm"
         >
           + New Booking
@@ -136,7 +154,7 @@ export function DashboardPage({ onNavigate }) {
                   {kpi.label}
                 </p>
                 <p className="text-2xl font-bold text-slate-900 mt-1.5">{kpi.value}</p>
-                <p className="text-xs text-slate-400 mt-1">{kpi.sub}</p>
+                <p className="text-xs text-slate-500 mt-1">{kpi.sub}</p>
               </div>
               <div className={`p-2.5 rounded-lg ${kpi.color}`}>
                 <Icon className="w-5 h-5" />
@@ -222,7 +240,7 @@ export function DashboardPage({ onNavigate }) {
             Payment Statistics by Method
           </h3>
           {paymentStats.length === 0 ? (
-            <div className="h-64 flex items-center justify-center text-sm text-slate-400">
+            <div className="h-64 flex items-center justify-center text-sm text-slate-500">
               No payments recorded yet.
             </div>
           ) : (
@@ -256,7 +274,7 @@ export function DashboardPage({ onNavigate }) {
         <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
           <h3 className="text-sm font-semibold text-slate-800 mb-3">Today's Events</h3>
           {todaysEventsList.length === 0 ? (
-            <p className="text-sm text-slate-400 py-6 text-center">
+            <p className="text-sm text-slate-500 py-6 text-center">
               No events scheduled for today.
             </p>
           ) : (
@@ -283,7 +301,7 @@ export function DashboardPage({ onNavigate }) {
         <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
           <h3 className="text-sm font-semibold text-slate-800 mb-3">Upcoming Events</h3>
           {upcomingEventsList.length === 0 ? (
-            <p className="text-sm text-slate-400 py-6 text-center">
+            <p className="text-sm text-slate-500 py-6 text-center">
               No upcoming events booked.
             </p>
           ) : (

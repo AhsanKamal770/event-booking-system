@@ -1,10 +1,73 @@
 import { db, ensureDatabaseSeeded } from '../db';
 import { validatePasswordStrength } from '@shared/validators';
 
+const BROWSER_SESSION_KEY = 'ehbs_browser_session';
+
+async function sha256Hex(text) {
+  const data = new TextEncoder().encode(text);
+  const hashBuffer = await crypto.subtle.digest('SHA-256', data);
+  return Array.from(new Uint8Array(hashBuffer))
+    .map((b) => b.toString(16).padStart(2, '0'))
+    .join('');
+}
+
+function createBrowserAuthBridge() {
+  return {
+    async hashPassword(password) {
+      const salt = Array.from(crypto.getRandomValues(new Uint8Array(16)))
+        .map((b) => b.toString(16).padStart(2, '0'))
+        .join('');
+      const hash = await sha256Hex(`${salt}:${password}`);
+      return `web:${salt}:${hash}`;
+    },
+    async verifyPassword(password, storedHash) {
+      if (!storedHash || !storedHash.startsWith('web:')) return false;
+      const [, salt, hash] = storedHash.split(':');
+      const check = await sha256Hex(`${salt}:${password}`);
+      return check === hash;
+    },
+    async createSession(user, rememberMe = false) {
+      const session = {
+        token: `${Date.now()}-${Math.random().toString(36).slice(2)}`,
+        rememberMe: Boolean(rememberMe),
+        user: {
+          userId: user.id,
+          username: user.username,
+          fullName: user.fullName,
+          role: user.role,
+        },
+        createdAt: new Date().toISOString(),
+      };
+      const target = rememberMe ? localStorage : sessionStorage;
+      target.setItem(BROWSER_SESSION_KEY, JSON.stringify(session));
+      return session;
+    },
+    async getSession() {
+      const raw =
+        sessionStorage.getItem(BROWSER_SESSION_KEY) ||
+        localStorage.getItem(BROWSER_SESSION_KEY);
+      if (!raw) return null;
+      try {
+        return JSON.parse(raw);
+      } catch {
+        return null;
+      }
+    },
+    async clearSession() {
+      sessionStorage.removeItem(BROWSER_SESSION_KEY);
+      localStorage.removeItem(BROWSER_SESSION_KEY);
+      return true;
+    },
+  };
+}
+
 function getAuthBridge(bridge) {
   if (bridge) return bridge;
   if (typeof window !== 'undefined' && window.electronAPI?.auth) {
     return window.electronAPI.auth;
+  }
+  if (typeof window !== 'undefined' && typeof crypto !== 'undefined' && crypto.subtle) {
+    return createBrowserAuthBridge();
   }
   throw new Error('Electron authentication bridge is unavailable.');
 }

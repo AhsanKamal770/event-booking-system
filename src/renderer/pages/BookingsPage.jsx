@@ -29,7 +29,7 @@ import { formatCurrency, formatDate, getSlotLabel } from '../utils/formatters';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { ReceiptModal } from '../components/ReceiptModal';
 
-export function BookingsPage() {
+export function BookingsPage({ autoOpenNew = false, onClearAutoOpen }) {
   const { settings, addToast, isRestricted } = useApp();
   const currency = settings.currency || 'PKR';
 
@@ -100,6 +100,16 @@ export function BookingsPage() {
     loadData();
   }, [loadData]);
 
+  // Close booking modal on Escape key for keyboard ergonomics
+  useEffect(() => {
+    if (!showModal) return;
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') setShowModal(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [showModal]);
+
   // Live slot availability check when modal is open
   useEffect(() => {
     if (!showModal || !form.hallId || !form.eventDate || !form.timeSlot) return;
@@ -159,6 +169,14 @@ export function BookingsPage() {
     setShowModal(true);
   };
 
+  // Auto-open New Booking modal when launched from Dashboard shortcut
+  useEffect(() => {
+    if (autoOpenNew && !loading && halls.length > 0 && !isRestricted) {
+      openNewBooking();
+      onClearAutoOpen?.();
+    }
+  }, [autoOpenNew, loading, halls.length, isRestricted]);
+
   const openEditBooking = (b) => {
     setEditingBooking(b);
     setForm({
@@ -178,6 +196,14 @@ export function BookingsPage() {
     });
     setShowModal(true);
   };
+
+  // Auto-open New Booking modal when launched from Dashboard shortcut
+  useEffect(() => {
+    if (autoOpenNew && !loading && halls.length > 0 && !isRestricted) {
+      openNewBooking();
+      onClearAutoOpen?.();
+    }
+  }, [autoOpenNew, loading, halls.length, isRestricted]);
 
   const handleHallOrSlotChange = (hallIdVal, slotVal) => {
     const selectedHall = halls.find((h) => h.id === Number(hallIdVal));
@@ -366,8 +392,23 @@ export function BookingsPage() {
                 Loading bookings...
               </div>
             ) : bookings.length === 0 ? (
-              <div className="p-10 text-center text-sm text-slate-500">
-                No bookings found matching your filters.
+              <div className="p-10 text-center space-y-3">
+                <p className="text-sm text-slate-600">
+                  No bookings found matching your filters.
+                </p>
+                {(search || statusFilter !== 'all' || hallFilter !== 'all') && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSearch('');
+                      setStatusFilter('all');
+                      setHallFilter('all');
+                    }}
+                    className="px-3.5 py-1.5 text-xs font-medium text-brand-700 bg-brand-50 hover:bg-brand-100 rounded-lg border border-brand-200"
+                  >
+                    Reset Filters
+                  </button>
+                )}
               </div>
             ) : (
               <div className="overflow-x-auto">
